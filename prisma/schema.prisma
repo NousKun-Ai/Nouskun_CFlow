@@ -1,0 +1,205 @@
+// Prisma schema file for NousKūn Brandlabs Social Media Organiser
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Brand {
+  id                  String   @id @default(cuid())
+  slug                String   @unique
+  name                String
+  handle              String   @default("")
+  notionUrl           String   @default("")
+  brandLanguage       String   @default("")
+  instagramConnected  Boolean  @default(false)
+  instagramAccountId  String?
+  instagramUsername   String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  contentItems        ContentItem[]
+  pendingActions      PendingAction[]
+  chatMessages        ChatMessage[]
+  notifications       AppNotification[]
+}
+
+model WorkspaceMember {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  role         String   @default("TEAM") // TEAM | CLIENT
+  brandSlugs   String   @default("[]")   // JSON array of allowed brand slugs for CLIENT; TEAM accesses all brands
+  title        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model ChatMessage {
+  id            String        @id @default(cuid())
+  brandId       String
+  brand         Brand         @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  senderEmail   String
+  senderName    String
+  senderRole    String        @default("TEAM") // TEAM | CLIENT
+  body          String
+  messageType   String        @default("MESSAGE") // MESSAGE | UPDATE
+  mentionsJson  String        @default("[]") // JSON array of tagged emails
+  replyToId     String?
+  replyTo       ChatMessage?  @relation("ChatReplies", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies       ChatMessage[] @relation("ChatReplies")
+  createdAt     DateTime      @default(now())
+}
+
+model AppNotification {
+  id             String   @id @default(cuid())
+  recipientEmail String
+  brandId        String?
+  brand          Brand?   @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  brandSlug      String?
+  brandName      String?
+  senderEmail    String
+  senderName     String
+  messageId      String?
+  type           String   @default("MESSAGE") // MESSAGE | MENTION | REPLY | UPDATE
+  preview        String
+  isRead         Boolean  @default(false)
+  createdAt      DateTime @default(now())
+}
+
+model TodoItem {
+  id          String    @id @default(cuid())
+  title       String
+  date        String    // YYYY-MM-DD
+  completed   Boolean   @default(false)
+  completedAt DateTime?
+  isPriority  Boolean   @default(false)
+  order       Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model PendingAction {
+  id          String    @id @default(cuid())
+  title       String
+  actionType  String    // "Client Call", "Approval", "Design Revision", "Manual Post", "Asset Collection", "Review"
+  dueDate     String    // YYYY-MM-DD
+  dueTime     String?   // HH:mm
+  brandId     String?
+  brand       Brand?    @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  notes       String?
+  link        String?
+  completed   Boolean   @default(false)
+  completedAt DateTime?
+  isPriority  Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model ContentItem {
+  id                  String       @id @default(cuid())
+  brandId             String
+  brand               Brand        @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  title               String
+  format              String       @default("REEL") // REEL, CAROUSEL, SINGLE_IMAGE, STATIC
+  contentPillar       String?
+  plannedDate         String       // YYYY-MM-DD
+  plannedTime         String?      // HH:mm
+  shootDate           String?      // YYYY-MM-DD
+  status              String       @default("IDEA") // IDEA, IN_PRODUCTION, NEEDS_APPROVAL, READY, SCHEDULED, PUBLISHING, PUBLISHED, FAILED
+  
+  // Idea
+  objective           String?
+  concept             String?
+  conceptDocUrl       String?
+  conceptDocName      String?
+  openingHook         String?
+  keyMessage          String?
+  callToAction        String?
+  
+  // References
+  referencesJson      String       @default("[]")
+  galleryUrlsJson     String       @default("[]")
+  
+  // Shoot plan
+  location            String?
+  people              String?
+  props               String?
+  shotList            String?
+  framing             String?
+  filmingNotes        String?
+  
+  // Script / breakdown
+  scriptBreakdownJson String       @default("[]")
+  
+  // Production
+  owner               String?
+  checklistJson       String       @default("[]")
+  feedback            String?
+  approvalNotes       String?
+  externalLinks       String?
+  
+  // Caption & CTA
+  captionDraft        String?
+  captionCta          String?
+
+  // Notion-style Date Page & Post Connections
+  chatgptUrl          String?
+  audioUrl            String?
+  audioNotes          String?
+  pendingChanges      String?
+  changeStatus        String       @default("NONE") // NONE, PENDING_CHANGES, CHANGES_UPDATED
+  
+  // Post Composer
+  mediaUrlsJson       String       @default("[]")
+  coverUrl            String?
+  scheduledAt         DateTime?
+  scheduledTimeIst    String?
+  publishedAt         DateTime?
+  instagramMediaId    String?
+  instagramPermalink  String?
+  errorMessage        String?
+  
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+  publishJobs         PublishJob[]
+}
+
+model PublishJob {
+  id                   String      @id @default(cuid())
+  contentItemId        String
+  contentItem          ContentItem @relation(fields: [contentItemId], references: [id], onDelete: Cascade)
+  brandId              String
+  scheduledFor         DateTime
+  status               String      @default("PENDING") // PENDING, PROCESSING, COMPLETED, FAILED, CANCELLED
+  attempts             Int         @default(0)
+  maxAttempts          Int         @default(3)
+  lastError            String?
+  instagramContainerId String?
+  instagramPublishId   String?
+  idempotencyKey       String      @unique
+  logsJson             String      @default("[]")
+  createdAt            DateTime    @default(now())
+  updatedAt            DateTime    @updatedAt
+}
+
+model UserSettings {
+  id             String   @id @default("default")
+  workspaceName  String   @default("NousKūn Brandlabs")
+  userName       String   @default("Ashwitha Reddy")
+  userEmail      String   @default("ashwitha@nouskun.com")
+  timezone       String   @default("Asia/Kolkata")
+  testMode       Boolean  @default(true)
+  metaAppId      String?
+  metaAppSecret  String?
+  aiProvider     String   @default("openai") // openai | gemini
+  openaiApiKey   String?
+  geminiApiKey   String?
+  autoCaption    Boolean  @default(true)
+  mcpApiKey      String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
