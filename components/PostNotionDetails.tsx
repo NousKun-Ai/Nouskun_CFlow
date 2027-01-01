@@ -21,9 +21,19 @@ import {
   Link2,
   Plus,
   Download,
+  FileArchive,
+  Clock,
+  Send,
+  ShieldCheck,
 } from 'lucide-react';
 
-export type ChangeStatus = 'NONE' | 'PENDING_CHANGES' | 'CHANGES_UPDATED';
+export type ChangeStatus =
+  | 'NONE'
+  | 'PENDING_CHANGES'
+  | 'CHANGES_UPDATED'
+  | 'APPROVED'
+  | 'SCHEDULED'
+  | 'POSTED';
 
 export type NotionTabKey = 'upload' | 'changes' | 'audio' | 'caption';
 
@@ -64,6 +74,23 @@ export function normalizeExternalUrl(url: string): string {
 
 export function isVideoUrl(url: string): boolean {
   return /\.(mp4|mov|webm|m4v)(\?.*)?$/i.test(url || '');
+}
+
+export function isImageUrl(url: string): boolean {
+  if (!url) return false;
+  if (/\.(png|jpe?g|webp|gif|svg|heic|avif)(\?.*)?$/i.test(url)) return true;
+  if (url.includes('images.unsplash.com')) return true;
+  return false;
+}
+
+export function isZipUrl(url: string): boolean {
+  return /\.zip(\?.*)?$/i.test(url || '');
+}
+
+export function getDisplayFileName(url: string): string {
+  if (!url) return 'file';
+  const raw = url.split('?')[0].split('/').pop() || 'file';
+  return decodeURIComponent(raw).replace(/^\d{10,}-/, '') || raw;
 }
 
 export function getFullQualityDownloadUrl(url: string): string {
@@ -152,6 +179,12 @@ export function PostNotionDetails({
           <span className="ml-1 w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
         ) : changeStatus === 'CHANGES_UPDATED' ? (
           <span className="ml-1 w-2 h-2 rounded-full bg-emerald-500" />
+        ) : changeStatus === 'APPROVED' ? (
+          <span className="ml-1 w-2 h-2 rounded-full bg-teal-600" />
+        ) : changeStatus === 'SCHEDULED' ? (
+          <span className="ml-1 w-2 h-2 rounded-full bg-[#093189]" />
+        ) : changeStatus === 'POSTED' ? (
+          <span className="ml-1 w-2 h-2 rounded-full bg-green-600" />
         ) : undefined,
     },
     {
@@ -257,6 +290,43 @@ export function PostNotionDetails({
               >
                 <CheckCircle2 size={12} />
                 <span>Changes updated</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onFieldChange('changeStatus', 'APPROVED')}
+                title="Approve and auto-save uploaded images/videos to this brand's Storage doc"
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold border transition ${
+                  changeStatus === 'APPROVED'
+                    ? 'bg-teal-600 text-white border-teal-600 shadow-2xs'
+                    : 'bg-white text-teal-700 border-teal-200 hover:bg-teal-50'
+                }`}
+              >
+                <ShieldCheck size={12} />
+                <span>Approved</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onFieldChange('changeStatus', 'SCHEDULED')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold border transition ${
+                  changeStatus === 'SCHEDULED'
+                    ? 'bg-[#093189] text-[#FDF7E1] border-[#093189] shadow-2xs'
+                    : 'bg-white text-[#093189] border-pink-200 hover:bg-pink-50'
+                }`}
+              >
+                <Clock size={12} />
+                <span>Scheduled</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onFieldChange('changeStatus', 'POSTED')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold border transition ${
+                  changeStatus === 'POSTED'
+                    ? 'bg-green-600 text-white border-green-600 shadow-2xs'
+                    : 'bg-white text-green-700 border-green-200 hover:bg-green-50'
+                }`}
+              >
+                <Send size={12} />
+                <span>Posted</span>
               </button>
             </div>
           </div>
@@ -376,6 +446,12 @@ export function PostNotionDetails({
                       ? '• Pending'
                       : changeStatus === 'CHANGES_UPDATED'
                       ? '• Updated'
+                      : changeStatus === 'APPROVED'
+                      ? '• Approved'
+                      : changeStatus === 'SCHEDULED'
+                      ? '• Scheduled'
+                      : changeStatus === 'POSTED'
+                      ? '• Posted'
                       : ''}
                   </span>
                 )}
@@ -390,7 +466,6 @@ export function PostNotionDetails({
             ref={fileInputRef}
             type="file"
             multiple
-            accept="image/*,video/*"
             onChange={(e) => {
               if (e.target.files && e.target.files.length > 0) {
                 onUploadFiles(e.target.files);
@@ -482,7 +557,7 @@ export function PostNotionDetails({
                         : 'Drop image or video here, or click to browse'}
                     </div>
                     <div className="text-[11px] text-pink-500 mt-0.5">
-                      Supports PNG, JPG, WEBP, MP4, MOV — auto-saved to this post
+                      Upload multiple images, videos, ZIPs, PDFs, audio, or any file — saved at full original quality
                     </div>
                   </div>
 
@@ -494,19 +569,31 @@ export function PostNotionDetails({
                           key={`${url}-${idx}`}
                           className="rounded-2xl overflow-hidden border border-pink-200 bg-pink-50/40 shadow-2xs"
                         >
-                          <div className="aspect-[4/5] bg-pink-100 relative overflow-hidden">
+                          <div className="aspect-[4/5] bg-pink-100 relative overflow-hidden flex items-center justify-center">
                             {isVideoUrl(url) ? (
                               <video
                                 src={url}
                                 className="w-full h-full object-cover"
                                 controls
                               />
-                            ) : (
+                            ) : isImageUrl(url) ? (
                               <img
                                 src={url}
                                 alt={`Uploaded asset ${idx + 1}`}
                                 className="w-full h-full object-cover"
                               />
+                            ) : (
+                              <div className="p-4 text-center space-y-2">
+                                <div className="w-12 h-12 mx-auto rounded-2xl bg-[#093189] text-[#FDF7E1] flex items-center justify-center shadow-sm">
+                                  <FileArchive size={24} />
+                                </div>
+                                <div className="text-[10px] font-anton uppercase tracking-wider text-[#093189]">
+                                  {isZipUrl(url) ? 'ZIP Archive' : 'Attached File'}
+                                </div>
+                                <div className="text-[11px] font-mono text-[#1644A8] break-all line-clamp-2">
+                                  {getDisplayFileName(url)}
+                                </div>
+                              </div>
                             )}
                             <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-pink-950/70 text-white text-[10px] font-mono">
                               #{idx + 1}
@@ -580,6 +667,12 @@ export function PostNotionDetails({
                     ? 'bg-amber-50 border-amber-200'
                     : changeStatus === 'CHANGES_UPDATED'
                     ? 'bg-emerald-50 border-emerald-200'
+                    : changeStatus === 'APPROVED'
+                    ? 'bg-teal-50 border-teal-300'
+                    : changeStatus === 'SCHEDULED'
+                    ? 'bg-[#E4EAF7] border-[#093189]/30'
+                    : changeStatus === 'POSTED'
+                    ? 'bg-green-50 border-green-300'
                     : 'bg-pink-50/50 border-pink-200'
                 }`}
               >
@@ -588,6 +681,12 @@ export function PostNotionDetails({
                     <AlertCircle size={18} className="text-amber-600 shrink-0 mt-0.5" />
                   ) : changeStatus === 'CHANGES_UPDATED' ? (
                     <CheckCircle2 size={18} className="text-emerald-600 shrink-0 mt-0.5" />
+                  ) : changeStatus === 'APPROVED' ? (
+                    <ShieldCheck size={18} className="text-teal-700 shrink-0 mt-0.5" />
+                  ) : changeStatus === 'SCHEDULED' ? (
+                    <Clock size={18} className="text-[#093189] shrink-0 mt-0.5" />
+                  ) : changeStatus === 'POSTED' ? (
+                    <Send size={18} className="text-green-700 shrink-0 mt-0.5" />
                   ) : (
                     <FileEdit size={18} className="text-pink-500 shrink-0 mt-0.5" />
                   )}
@@ -597,6 +696,12 @@ export function PostNotionDetails({
                         ? 'Pending Changes'
                         : changeStatus === 'CHANGES_UPDATED'
                         ? 'Changes Have Been Updated'
+                        : changeStatus === 'APPROVED'
+                        ? 'Approved — Saved to Storage'
+                        : changeStatus === 'SCHEDULED'
+                        ? 'Scheduled'
+                        : changeStatus === 'POSTED'
+                        ? 'Posted'
                         : 'No Changes Logged'}
                     </div>
                     <p className="text-[11px] text-pink-700/90 mt-0.5">
@@ -604,7 +709,13 @@ export function PostNotionDetails({
                         ? 'The calendar shows "Pending changes" under this date until you mark them updated.'
                         : changeStatus === 'CHANGES_UPDATED'
                         ? 'The calendar now displays "Changes updated" below this date number.'
-                        : 'Write any edits needed below and mark as Pending changes, or mark Changes updated once done.'}
+                        : changeStatus === 'APPROVED'
+                        ? 'Uploaded images & videos are automatically saved into this account’s Storage doc.'
+                        : changeStatus === 'SCHEDULED'
+                        ? 'The calendar now displays "Scheduled" below this date number.'
+                        : changeStatus === 'POSTED'
+                        ? 'The calendar now displays "Posted" below this date number.'
+                        : 'Write any edits needed below and choose a status (Pending changes, Changes updated, Approved, Scheduled, or Posted).'}
                     </p>
                   </div>
                 </div>
@@ -617,7 +728,7 @@ export function PostNotionDetails({
                       className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 transition shadow-xs"
                     >
                       <CheckCircle2 size={13} />
-                      <span>Mark changes updated</span>
+                      <span>Changes updated</span>
                     </button>
                   )}
                   {changeStatus !== 'PENDING_CHANGES' && (
@@ -627,7 +738,37 @@ export function PostNotionDetails({
                       className="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-xs font-semibold flex items-center gap-1.5 transition"
                     >
                       <AlertCircle size={13} />
-                      <span>Flag pending changes</span>
+                      <span>Pending changes</span>
+                    </button>
+                  )}
+                  {changeStatus !== 'APPROVED' && (
+                    <button
+                      type="button"
+                      onClick={() => onFieldChange('changeStatus', 'APPROVED')}
+                      className="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold flex items-center gap-1.5 transition"
+                    >
+                      <ShieldCheck size={13} />
+                      <span>Approved</span>
+                    </button>
+                  )}
+                  {changeStatus !== 'SCHEDULED' && (
+                    <button
+                      type="button"
+                      onClick={() => onFieldChange('changeStatus', 'SCHEDULED')}
+                      className="px-3 py-1.5 rounded-xl bg-[#093189] hover:bg-[#06215E] text-[#FDF7E1] text-xs font-semibold flex items-center gap-1.5 transition"
+                    >
+                      <Clock size={13} />
+                      <span>Scheduled</span>
+                    </button>
+                  )}
+                  {changeStatus !== 'POSTED' && (
+                    <button
+                      type="button"
+                      onClick={() => onFieldChange('changeStatus', 'POSTED')}
+                      className="px-3 py-1.5 rounded-xl bg-green-600 hover:bg-green-700 text-white text-xs font-semibold flex items-center gap-1.5 transition"
+                    >
+                      <Send size={13} />
+                      <span>Posted</span>
                     </button>
                   )}
                   {changeStatus !== 'NONE' && (

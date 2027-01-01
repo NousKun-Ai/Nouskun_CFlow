@@ -893,7 +893,6 @@ function SettingsContent() {
                         ref={privateFileRef}
                         type="file"
                         multiple
-                        accept="image/*,video/*"
                         onChange={(e) => handlePrivateUploadAndGenerate(e.target.files)}
                         className="hidden"
                       />

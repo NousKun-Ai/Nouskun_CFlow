@@ -55,7 +55,7 @@ const MCP_TOOLS = [
         date: { type: 'string', description: 'Optional date filter in YYYY-MM-DD' },
         changeStatus: {
           type: 'string',
-          enum: ['NONE', 'PENDING_CHANGES', 'CHANGES_UPDATED'],
+          enum: ['NONE', 'PENDING_CHANGES', 'CHANGES_UPDATED', 'APPROVED', 'SCHEDULED', 'POSTED'],
           description: 'Optional change status filter',
         },
         limit: { type: 'number', description: 'Max number of posts to return (default 25)' },
@@ -100,8 +100,8 @@ const MCP_TOOLS = [
         contentItemId: { type: 'string', description: 'Exact ContentItem ID' },
         changeStatus: {
           type: 'string',
-          enum: ['NONE', 'PENDING_CHANGES', 'CHANGES_UPDATED'],
-          description: 'Change status badge shown below the calendar date',
+          enum: ['NONE', 'PENDING_CHANGES', 'CHANGES_UPDATED', 'APPROVED', 'SCHEDULED', 'POSTED'],
+          description: 'Status badge shown below the calendar date',
         },
         pendingChanges: { type: 'string', description: 'Notes describing what changes are needed or were made' },
       },
@@ -135,7 +135,7 @@ const MCP_TOOLS = [
         audioUrl: { type: 'string' },
         audioNotes: { type: 'string' },
         pendingChanges: { type: 'string' },
-        changeStatus: { type: 'string', enum: ['NONE', 'PENDING_CHANGES', 'CHANGES_UPDATED'] },
+        changeStatus: { type: 'string', enum: ['NONE', 'PENDING_CHANGES', 'CHANGES_UPDATED', 'APPROVED', 'SCHEDULED', 'POSTED'] },
       },
       required: ['contentItemId'],
     },

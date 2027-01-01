@@ -505,6 +505,7 @@ export default function ContentPlanPage({
                 <option value="IDEA">Idea</option>
                 <option value="IN_PRODUCTION">In production</option>
                 <option value="NEEDS_APPROVAL">Needs approval</option>
+                <option value="APPROVED">Approved (saves to Storage)</option>
                 <option value="READY">Ready</option>
               </select>
             </div>

@@ -50,6 +50,7 @@ interface ContentItem {
   brandId: string;
   title: string;
   format: string;
+  entryType?: string | null;
   plannedDate: string;
   plannedTime?: string | null;
   status: string;
@@ -158,6 +159,7 @@ export default function BrandCalendarPage({
           brandSlug: brand.slug,
           title: 'Untitled Post',
           format: 'REEL',
+          entryType: workflow === 'composer' ? 'POST' : 'PLAN',
           plannedDate: dateStr,
           plannedTime: '18:00',
           status: 'IDEA',
@@ -435,7 +437,22 @@ export default function BrandCalendarPage({
                             ? `Today (${formatFriendlyDate(dateKey)})`
                             : formatFriendlyDate(dateKey)}
                         </span>
-                        {items.some((i) => i.changeStatus === 'PENDING_CHANGES') ? (
+                        {items.some((i) => i.changeStatus === 'POSTED') ? (
+                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-green-600 text-white text-[10px] font-bold">
+                            <Send size={10} />
+                            Posted
+                          </span>
+                        ) : items.some((i) => i.changeStatus === 'SCHEDULED') ? (
+                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-[#093189] text-[#FDF7E1] text-[10px] font-bold">
+                            <Clock size={10} />
+                            Scheduled
+                          </span>
+                        ) : items.some((i) => i.changeStatus === 'APPROVED') ? (
+                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-teal-600 text-white text-[10px] font-bold">
+                            <CheckCircle2 size={10} />
+                            Approved
+                          </span>
+                        ) : items.some((i) => i.changeStatus === 'PENDING_CHANGES') ? (
                           <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-200 text-[10px] font-bold">
                             <AlertCircle size={10} />
                             Pending changes
@@ -469,57 +486,25 @@ export default function BrandCalendarPage({
                     </div>
 
                     {items.length > 0 && (
-                      <div className="space-y-2 pt-1">
-                        {items.map((item) => (
-                          <div
-                            key={item.id}
-                            className="p-3 bg-pink-50/40 rounded-xl border border-pink-200/80 space-y-1.5"
-                          >
-                            <div className="flex items-center gap-1.5 flex-wrap">
+                      <div className="space-y-1.5 pt-1">
+                        {items.map((item) => {
+                          const targetHref =
+                            item.entryType === 'POST'
+                              ? `/brands/${brand.slug}/composer/${item.id}`
+                              : `/brands/${brand.slug}/plan/${item.id}`;
+                          return (
+                            <Link
+                              key={item.id}
+                              href={targetHref}
+                              className="block p-2.5 bg-pink-50/60 hover:bg-pink-100 rounded-xl border border-pink-200/80 space-y-1 transition"
+                            >
                               <FormatBadge format={item.format} />
-                              <StatusBadge status={item.status} />
-                              {item.plannedTime && (
-                                <span className="text-[11px] text-pink-600 font-mono">
-                                  {item.plannedTime} IST
-                                </span>
-                              )}
-                            </div>
-
-                            <div className="text-sm font-semibold text-pink-950">
-                              {item.title}
-                            </div>
-
-                            <div className="flex items-center gap-2 pt-1 border-t border-pink-100 flex-wrap">
-                              <Link
-                                href={`/brands/${brand.slug}/plan/${item.id}`}
-                                className="text-xs font-bold text-[#093189] bg-[#FDF7E1] px-3 py-1 rounded-lg border border-[#093189]/30 hover:bg-pink-100 flex items-center gap-1"
-                              >
-                                <FileText size={12} />
-                                <span>Plan</span>
-                              </Link>
-
-                              <Link
-                                href={`/brands/${brand.slug}/composer/${item.id}`}
-                                className="text-xs font-bold text-[#FDF7E1] bg-[#093189] px-3 py-1 rounded-lg hover:bg-[#06215E] flex items-center gap-1"
-                              >
-                                <Send size={12} />
-                                <span>Post</span>
-                              </Link>
-
-                              {item.status === 'PUBLISHED' && (
-                                <a
-                                  href={item.instagramPermalink || 'https://instagram.com'}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="text-xs font-medium text-pink-700 bg-pink-100 px-2 py-1 rounded-lg hover:bg-pink-200 ml-auto flex items-center gap-1"
-                                >
-                                  <span>IG</span>
-                                  <ExternalLink size={10} />
-                                </a>
-                              )}
-                            </div>
-                          </div>
-                        ))}
+                              <div className="text-sm font-semibold text-pink-950 truncate">
+                                {item.title}
+                              </div>
+                            </Link>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
@@ -570,10 +555,22 @@ export default function BrandCalendarPage({
                 const dayItems = itemsByDate[day.dateStr] || [];
                 const isTodayCell = day.isToday;
                 const isMenuOpen = activeMenuDate === day.dateStr;
-                const hasPendingChanges = dayItems.some(
-                  (i) => i.changeStatus === 'PENDING_CHANGES'
-                );
+                const hasPosted = dayItems.some((i) => i.changeStatus === 'POSTED');
+                const hasScheduled =
+                  !hasPosted && dayItems.some((i) => i.changeStatus === 'SCHEDULED');
+                const hasApproved =
+                  !hasPosted &&
+                  !hasScheduled &&
+                  dayItems.some((i) => i.changeStatus === 'APPROVED');
+                const hasPendingChanges =
+                  !hasPosted &&
+                  !hasScheduled &&
+                  !hasApproved &&
+                  dayItems.some((i) => i.changeStatus === 'PENDING_CHANGES');
                 const hasChangesUpdated =
+                  !hasPosted &&
+                  !hasScheduled &&
+                  !hasApproved &&
                   !hasPendingChanges &&
                   dayItems.some((i) => i.changeStatus === 'CHANGES_UPDATED');
 
@@ -699,10 +696,25 @@ export default function BrandCalendarPage({
                       </button>
                     </div>
 
-                    {/* Changes status indicator BELOW the date number */}
-                    {(hasPendingChanges || hasChangesUpdated) && (
+                    {/* Status indicator BELOW the date number */}
+                    {(hasPosted || hasScheduled || hasApproved || hasPendingChanges || hasChangesUpdated) && (
                       <div className="mt-1">
-                        {hasPendingChanges ? (
+                        {hasPosted ? (
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-green-600 text-white text-[9px] sm:text-[10px] font-bold leading-tight">
+                            <Send size={9} className="shrink-0" />
+                            <span className="truncate">Posted</span>
+                          </span>
+                        ) : hasScheduled ? (
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#093189] text-[#FDF7E1] text-[9px] sm:text-[10px] font-bold leading-tight">
+                            <Clock size={9} className="shrink-0" />
+                            <span className="truncate">Scheduled</span>
+                          </span>
+                        ) : hasApproved ? (
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-teal-600 text-white text-[9px] sm:text-[10px] font-bold leading-tight">
+                            <CheckCircle2 size={9} className="shrink-0" />
+                            <span className="truncate">Approved</span>
+                          </span>
+                        ) : hasPendingChanges ? (
                           <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-200 text-[9px] sm:text-[10px] font-bold leading-tight">
                             <AlertCircle size={9} className="shrink-0" />
                             <span className="truncate">Pending changes</span>
@@ -716,53 +728,30 @@ export default function BrandCalendarPage({
                       </div>
                     )}
 
-                    {/* Posts in Date Cell */}
+                    {/* Posts in Date Cell: Format + Title only, clicking opens directly to Plan or Post */}
                     <div
                       className="space-y-1 my-1 overflow-y-auto max-h-[82px]"
                       onClick={(e) => e.stopPropagation()}
                     >
-                      {dayItems.map((item) => (
-                        <div
-                          key={item.id}
-                          className="p-1 sm:p-1.5 rounded-lg bg-pink-100/70 hover:bg-pink-200/80 border border-pink-200/90 text-left transition group/chip"
-                        >
-                          <div className="flex items-center justify-between gap-1 mb-0.5">
+                      {dayItems.map((item) => {
+                        const targetHref =
+                          item.entryType === 'POST'
+                            ? `/brands/${brand.slug}/composer/${item.id}`
+                            : `/brands/${brand.slug}/plan/${item.id}`;
+                        return (
+                          <Link
+                            key={item.id}
+                            href={targetHref}
+                            className="block p-1.5 rounded-lg bg-pink-100/75 hover:bg-pink-200/85 border border-pink-200/90 text-left transition space-y-1"
+                            title={`Open ${item.entryType === 'POST' ? 'Post' : 'Plan'}: ${item.title}`}
+                          >
                             <FormatBadge format={item.format} size="sm" />
-                            <StatusBadge status={item.status} size="sm" />
-                          </div>
-
-                          <div className="text-[11px] font-semibold text-pink-950 truncate leading-tight">
-                            {item.title}
-                          </div>
-
-                          {/* Subtle connection icon if Audio link is added */}
-                          {item.audioUrl && (
-                            <div className="flex items-center gap-1.5 mt-0.5 text-[9px] text-pink-600 font-medium">
-                              <span className="inline-flex items-center gap-0.5" title="Audio link added">
-                                <Music size={9} />
-                                <span>Audio</span>
-                              </span>
+                            <div className="text-[11px] font-semibold text-pink-950 truncate leading-tight">
+                              {item.title}
                             </div>
-                          )}
-
-                          {/* Quick links to Plan (1st) and Post (2nd) */}
-                          <div className="flex items-center gap-1.5 pt-0.5 mt-0.5 border-t border-pink-200/50 text-[10px]">
-                            <Link
-                              href={`/brands/${brand.slug}/plan/${item.id}`}
-                              className="text-[#093189] hover:underline font-bold"
-                            >
-                              Plan
-                            </Link>
-                            <span className="text-pink-300">•</span>
-                            <Link
-                              href={`/brands/${brand.slug}/composer/${item.id}`}
-                              className="text-[#093189] hover:underline font-bold"
-                            >
-                              Post
-                            </Link>
-                          </div>
-                        </div>
-                      ))}
+                          </Link>
+                        );
+                      })}
                     </div>
 
                     <div className="h-1" />

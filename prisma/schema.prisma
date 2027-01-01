@@ -25,6 +25,8 @@ model Brand {
   pendingActions      PendingAction[]
   chatMessages        ChatMessage[]
   notifications       AppNotification[]
+  storageLinks        StorageLink[]
+  storageAssets       StorageAsset[]
 }
 
 model WorkspaceMember {
@@ -105,6 +107,7 @@ model ContentItem {
   brand               Brand        @relation(fields: [brandId], references: [id], onDelete: Cascade)
   title               String
   format              String       @default("REEL") // REEL, CAROUSEL, SINGLE_IMAGE, STATIC
+  entryType           String       @default("PLAN") // PLAN | POST (where clicking the calendar chip opens)
   contentPillar       String?
   plannedDate         String       // YYYY-MM-DD
   plannedTime         String?      // HH:mm
@@ -156,6 +159,7 @@ model ContentItem {
   // Post Composer
   mediaUrlsJson       String       @default("[]")
   coverUrl            String?
+  holdForAudio        Boolean      @default(false)
   scheduledAt         DateTime?
   scheduledTimeIst    String?
   publishedAt         DateTime?
@@ -202,4 +206,45 @@ model UserSettings {
   mcpApiKey      String?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
+}
+
+model StorageLink {
+  id        String   @id @default(cuid())
+  title     String
+  url       String
+  category  String   @default("General") // General, Drive, Reference, Design, Audio, Tool
+  brandId   String?
+  brand     Brand?   @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model StorageAsset {
+  id            String    @id @default(cuid())
+  brandId       String
+  brand         Brand     @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  contentItemId String?
+  title         String
+  url           String
+  fileName      String?
+  category      String    @default("IMAGE") // IMAGE | VIDEO | OTHER
+  source        String    @default("UPLOAD") // UPLOAD | APPROVED_POST
+  approvedAt    DateTime?
+  notes         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model ProjectDeadline {
+  id           String    @id @default(cuid())
+  name         String
+  deadline     String    // YYYY-MM-DD (IST)
+  deadlineTime String?   // Optional HH:mm
+  status       String    @default("RUNNING") // RUNNING | DONE
+  priority     String    @default("MEDIUM")  // HIGH | MEDIUM | LOW
+  notes        String?
+  completedAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 }

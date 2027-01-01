@@ -4,7 +4,9 @@ export type ContentStatus =
   | 'IDEA'
   | 'IN_PRODUCTION'
   | 'NEEDS_APPROVAL'
+  | 'APPROVED'
   | 'READY'
+  | 'READY_FOR_AUDIO'
   | 'SCHEDULED'
   | 'PUBLISHING'
   | 'PUBLISHED'
@@ -43,12 +45,26 @@ export function StatusBadge({ status, size = 'sm' }: StatusBadgeProps) {
       border: 'border-amber-200',
       dot: 'bg-amber-500',
     },
+    APPROVED: {
+      label: 'Approved',
+      bg: 'bg-teal-50',
+      text: 'text-teal-800',
+      border: 'border-teal-300',
+      dot: 'bg-teal-600',
+    },
     READY: {
       label: 'Ready',
       bg: 'bg-emerald-50',
       text: 'text-emerald-700',
       border: 'border-emerald-200',
       dot: 'bg-emerald-500',
+    },
+    READY_FOR_AUDIO: {
+      label: 'Ready in Drafts',
+      bg: 'bg-[#FDF7E1]',
+      text: 'text-[#093189]',
+      border: 'border-[#093189]/40',
+      dot: 'bg-[#FC0500]',
     },
     SCHEDULED: {
       label: 'Scheduled',

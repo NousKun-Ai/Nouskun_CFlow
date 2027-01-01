@@ -88,6 +88,7 @@ export async function POST(request: Request) {
       brandSlug,
       title = 'Untitled Content',
       format = 'REEL',
+      entryType = 'PLAN',
       plannedDate = getTodayIST(),
       plannedTime = '18:00',
       status = 'IDEA',
@@ -122,6 +123,7 @@ export async function POST(request: Request) {
       approvalNotes,
       externalLinks,
       mediaUrlsJson = '[]',
+      holdForAudio = false,
     } = body;
 
     let targetBrandId = brandId;
@@ -141,6 +143,7 @@ export async function POST(request: Request) {
         brandId: targetBrandId,
         title: title.trim() || 'Untitled Content',
         format,
+        entryType: entryType === 'POST' ? 'POST' : 'PLAN',
         plannedDate,
         plannedTime: plannedTime || null,
         shootDate: shootDate || null,
@@ -175,6 +178,7 @@ export async function POST(request: Request) {
         approvalNotes: approvalNotes || null,
         externalLinks: externalLinks || null,
         mediaUrlsJson: typeof mediaUrlsJson === 'string' ? mediaUrlsJson : JSON.stringify(mediaUrlsJson),
+        holdForAudio: Boolean(holdForAudio),
       },
       include: {
         brand: {

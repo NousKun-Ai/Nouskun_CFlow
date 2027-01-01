@@ -20,11 +20,17 @@ import {
   X,
   Paperclip,
   MinusCircle,
+  Clock,
+  Send,
+  ShieldCheck,
 } from 'lucide-react';
 import {
   ChangeStatus,
   getFullQualityDownloadUrl,
   normalizeExternalUrl,
+  isVideoUrl,
+  isImageUrl,
+  getDisplayFileName,
 } from '@/components/PostNotionDetails';
 
 export interface PlanReference {
@@ -237,6 +243,15 @@ export function DatePlanWorkspace({
             {changeStatus === 'CHANGES_UPDATED' && (
               <span className="w-2 h-2 rounded-full bg-emerald-400" />
             )}
+            {changeStatus === 'APPROVED' && (
+              <span className="w-2 h-2 rounded-full bg-teal-400" />
+            )}
+            {changeStatus === 'SCHEDULED' && (
+              <span className="w-2 h-2 rounded-full bg-blue-300" />
+            )}
+            {changeStatus === 'POSTED' && (
+              <span className="w-2 h-2 rounded-full bg-green-400" />
+            )}
           </button>
         </div>
 
@@ -319,6 +334,43 @@ export function DatePlanWorkspace({
               >
                 <CheckCircle2 size={12} />
                 <span>Changes updated</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onPatch({ changeStatus: 'APPROVED' }, true)}
+                title="Approve and auto-save images/videos to Storage"
+                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
+                  changeStatus === 'APPROVED'
+                    ? 'bg-teal-600 text-white border-teal-600'
+                    : 'bg-teal-50 text-teal-800 border-teal-300 hover:bg-teal-100'
+                }`}
+              >
+                <ShieldCheck size={12} />
+                <span>Approved</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onPatch({ changeStatus: 'SCHEDULED' }, true)}
+                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
+                  changeStatus === 'SCHEDULED'
+                    ? 'bg-[#093189] text-[#FDF7E1] border-[#093189]'
+                    : 'bg-white text-[#093189] border-pink-200 hover:bg-pink-50'
+                }`}
+              >
+                <Clock size={12} />
+                <span>Scheduled</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onPatch({ changeStatus: 'POSTED' }, true)}
+                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
+                  changeStatus === 'POSTED'
+                    ? 'bg-green-600 text-white border-green-600'
+                    : 'bg-green-100 text-green-800 border-green-300 hover:bg-green-200'
+                }`}
+              >
+                <Send size={12} />
+                <span>Posted</span>
               </button>
             </div>
           </div>
@@ -725,7 +777,6 @@ export function DatePlanWorkspace({
                   ref={galleryInputRef}
                   type="file"
                   multiple
-                  accept="image/*"
                   onChange={(e) => handleUploadGallery(e.target.files)}
                   className="hidden"
                 />
@@ -737,7 +788,7 @@ export function DatePlanWorkspace({
                 >
                   <Upload size={13} />
                   <span>
-                    {isUploadingGallery ? 'Uploading...' : '+ Add Images to Gallery'}
+                    {isUploadingGallery ? 'Uploading...' : '+ Add Files / Media'}
                   </span>
                 </button>
               </div>
@@ -766,13 +817,29 @@ export function DatePlanWorkspace({
                     <button
                       type="button"
                       onClick={() => setLightboxIdx(idx)}
-                      className="block w-full aspect-square bg-pink-100 overflow-hidden relative"
+                      className="block w-full aspect-square bg-pink-100 overflow-hidden relative flex items-center justify-center"
                     >
-                      <img
-                        src={url}
-                        alt={`Gallery image ${idx + 1}`}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                      />
+                      {isVideoUrl(url) ? (
+                        <video
+                          src={url}
+                          className="w-full h-full object-cover"
+                          muted
+                          playsInline
+                        />
+                      ) : isImageUrl(url) ? (
+                        <img
+                          src={url}
+                          alt={`Gallery item ${idx + 1}`}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                        />
+                      ) : (
+                        <div className="p-3 text-center space-y-1.5">
+                          <FileText size={26} className="mx-auto text-[#093189]" />
+                          <div className="text-[10px] font-mono text-[#1644A8] break-all line-clamp-2">
+                            {getDisplayFileName(url)}
+                          </div>
+                        </div>
+                      )}
                       <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-[#093189]/85 text-[#FDF7E1] text-[10px] font-mono font-bold">
                         {idx + 1}/{data.galleryUrls.length}
                       </span>

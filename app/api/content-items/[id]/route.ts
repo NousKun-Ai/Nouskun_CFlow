@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { istToUtcDate } from '@/lib/ist-date';
+import { isApprovalStatus, syncApprovedItemToStorage } from '@/lib/storage-sync';
 
 export async function GET(
   request: Request,
@@ -53,6 +54,7 @@ export async function PATCH(
     const fields = [
       'title',
       'format',
+      'entryType',
       'plannedDate',
       'plannedTime',
       'shootDate',
@@ -83,6 +85,7 @@ export async function PATCH(
       'approvalNotes',
       'externalLinks',
       'coverUrl',
+      'holdForAudio',
       'scheduledAt',
       'scheduledTimeIst',
       'publishedAt',
@@ -165,7 +168,26 @@ export async function PATCH(
       },
     });
 
-    return NextResponse.json({ item: updated });
+    // Automatically save approved / posted media into the brand's Images or Videos Storage doc
+    let storageSync: {
+      savedCount: number;
+      skippedCount: number;
+      categories: { IMAGE: number; VIDEO: number; OTHER: number };
+    } | null = null;
+    const statusTouched =
+      dataToUpdate.status !== undefined ||
+      dataToUpdate.changeStatus !== undefined ||
+      dataToUpdate.mediaUrlsJson !== undefined ||
+      dataToUpdate.galleryUrlsJson !== undefined;
+    if (statusTouched && isApprovalStatus(updated.status, updated.changeStatus)) {
+      try {
+        storageSync = await syncApprovedItemToStorage(updated.id);
+      } catch (syncErr) {
+        console.error('Failed to auto-sync approved item to storage:', syncErr);
+      }
+    }
+
+    return NextResponse.json({ item: updated, storageSync });
   } catch (error: any) {
     console.error('Error updating content item:', error);
     return NextResponse.json({ error: error.message }, { status: 500 });

@@ -29,6 +29,9 @@ export function SignInScreen({ onSignedIn }: SignInScreenProps) {
       if (!res.ok) {
         throw new Error(data.error || 'Authentication failed');
       }
+      if (typeof window !== 'undefined') {
+        window.sessionStorage.removeItem('nk_signed_out');
+      }
       onSignedIn();
     } catch (err: any) {
       setError(err.message || 'Failed to sign in. Please try again.');

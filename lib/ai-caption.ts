@@ -18,7 +18,7 @@ interface InlineImage {
 
 async function loadImageForVision(url: string): Promise<InlineImage | null> {
   try {
-    if (!url || /\.(mp4|mov|webm|m4v)(\?.*)?$/i.test(url)) {
+    if (!url || /\.(mp4|mov|webm|m4v|zip|pdf|doc|docx)(\?.*)?$/i.test(url)) {
       return null;
     }
 

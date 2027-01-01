@@ -27,6 +27,10 @@ import {
   RotateCcw,
   Sparkles,
   Download,
+  FileArchive,
+  Copy,
+  Check,
+  Music,
 } from 'lucide-react';
 import { Instagram } from '@/components/icons/Instagram';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -36,6 +40,8 @@ import {
   ChangeStatus,
   PostNotionFields,
   isVideoUrl,
+  isZipUrl,
+  getDisplayFileName,
   getFullQualityDownloadUrl,
 } from '@/components/PostNotionDetails';
 import { getTodayIST, getCurrentTimeIST, formatFriendlyDate } from '@/lib/ist-date';
@@ -71,6 +77,9 @@ export default function PostComposerPage({
   const [pendingChanges, setPendingChanges] = useState('');
   const [changeStatus, setChangeStatus] = useState<ChangeStatus>('NONE');
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'unsaved'>('saved');
+  const [holdForAudio, setHoldForAudio] = useState(false);
+  const [captionCopied, setCaptionCopied] = useState(false);
+  const [postedPermalinkInput, setPostedPermalinkInput] = useState('');
   const [autoCaptionEnabled, setAutoCaptionEnabled] = useState(true);
 
   const [isUploading, setIsUploading] = useState(false);
@@ -96,6 +105,7 @@ export default function PostComposerPage({
         setScheduledTime(it.plannedTime || '18:00');
         setStatus(it.status || 'IDEA');
         setCoverUrl(it.coverUrl || '');
+        setHoldForAudio(Boolean(it.holdForAudio));
         setErrorMessage(it.errorMessage || null);
         setInstagramPermalink(it.instagramPermalink || null);
         setAudioUrl(it.audioUrl || '');
@@ -305,6 +315,7 @@ export default function PostComposerPage({
           audioNotes,
           pendingChanges,
           changeStatus,
+          holdForAudio,
           mediaUrlsJson: JSON.stringify(mediaUrls),
         }),
       });
@@ -342,6 +353,7 @@ export default function PostComposerPage({
           audioNotes,
           pendingChanges,
           changeStatus,
+          holdForAudio,
           mediaUrlsJson: JSON.stringify(mediaUrls),
         }),
       });
@@ -391,6 +403,70 @@ export default function PostComposerPage({
       }
     } catch (err) {
       console.error('Failed to cancel schedule', err);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Complete every step up to final publish & save in Drafts for manual audio
+  const handleSaveReadyInDrafts = async () => {
+    setIsSubmitting(true);
+    setErrorMessage(null);
+    try {
+      const res = await fetch(`/api/content-items/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title,
+          format,
+          captionDraft: caption,
+          plannedDate: scheduledDate,
+          plannedTime: scheduledTime,
+          coverUrl,
+          audioUrl,
+          audioNotes,
+          pendingChanges,
+          changeStatus,
+          holdForAudio: true,
+          status: 'READY_FOR_AUDIO',
+          mediaUrlsJson: JSON.stringify(mediaUrls),
+        }),
+      });
+      if (!res.ok) throw new Error('Could not save draft');
+      setHoldForAudio(true);
+      setStatus('READY_FOR_AUDIO');
+      setSaveStatus('saved');
+      setActionSuccess(
+        'Saved in Drafts — all steps complete! Download full-quality media, copy caption, add audio & post when ready.'
+      );
+      setTimeout(() => setActionSuccess(null), 5000);
+    } catch (err: any) {
+      setErrorMessage(err.message || 'Failed to save to drafts');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Mark post as manually published on Instagram after adding audio
+  const handleMarkPostedManually = async () => {
+    setIsSubmitting(true);
+    try {
+      const permalink = postedPermalinkInput.trim() || null;
+      await fetch(`/api/content-items/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          status: 'PUBLISHED',
+          publishedAt: new Date().toISOString(),
+          instagramPermalink: permalink,
+        }),
+      });
+      setStatus('PUBLISHED');
+      setInstagramPermalink(permalink);
+      setActionSuccess('Marked as Published on Instagram!');
+      setTimeout(() => setActionSuccess(null), 4000);
+    } catch (err: any) {
+      setErrorMessage(err.message || 'Could not mark posted');
     } finally {
       setIsSubmitting(false);
     }
@@ -585,6 +661,50 @@ export default function PostComposerPage({
           </div>
         )}
 
+        {/* 1. STEP 1: Select Post Format at the VERY TOP of the page */}
+        <div className="bg-white rounded-3xl p-5 sm:p-6 border-2 border-[#093189]/20 shadow-sm space-y-3">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <label className="block text-xs font-anton uppercase tracking-wider text-[#093189]">
+              Step 1 • Select Post Format
+            </label>
+            <span className="text-[11px] text-pink-600">
+              Choose your format first, then upload media or a ZIP file below
+            </span>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+            {[
+              { id: 'SINGLE_IMAGE', label: 'Single Image', icon: ImageIcon },
+              { id: 'CAROUSEL', label: 'Carousel (Multi-slide)', icon: Layers },
+              { id: 'REEL', label: 'Reel (9:16 Video)', icon: Film },
+            ].map((f) => {
+              const Icon = f.icon;
+              const isSelected = format === f.id;
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => {
+                    setFormat(f.id);
+                    persistComposerPatch({ format: f.id });
+                  }}
+                  className={`p-3.5 rounded-2xl border-2 text-center transition-all flex flex-col items-center gap-1.5 ${
+                    isSelected
+                      ? 'bg-[#093189] border-[#093189] text-[#FDF7E1] font-bold shadow-md'
+                      : 'bg-[#FDF7E1] border-pink-200 text-[#093189] hover:bg-pink-100'
+                  }`}
+                >
+                  <Icon
+                    size={20}
+                    className={isSelected ? 'text-[#FC0500]' : 'text-[#093189]/70'}
+                  />
+                  <span className="text-xs sm:text-sm font-semibold">{f.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {/* Post Title */}
         <div className="bg-white rounded-3xl p-5 sm:p-6 border border-pink-100 shadow-sm">
           <label className="block text-[11px] font-bold uppercase tracking-wider text-pink-500 mb-1">
@@ -628,40 +748,7 @@ export default function PostComposerPage({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* LEFT COLUMN: Media Workspace & Instagram Live Preview (Col 1-7) */}
           <div className="lg:col-span-7 space-y-6">
-            {/* 1. Format Selection */}
-            <div className="bg-white rounded-3xl p-5 sm:p-6 border border-pink-100 shadow-sm space-y-3">
-              <label className="block text-xs font-semibold text-pink-900">
-                Select Instagram Post Format
-              </label>
-
-              <div className="grid grid-cols-3 gap-2.5">
-                {[
-                  { id: 'SINGLE_IMAGE', label: 'Single Image', icon: ImageIcon },
-                  { id: 'CAROUSEL', label: 'Carousel (Multi-slide)', icon: Layers },
-                  { id: 'REEL', label: 'Reel (9:16 Video)', icon: Film },
-                ].map((f) => {
-                  const Icon = f.icon;
-                  const isSelected = format === f.id;
-                  return (
-                    <button
-                      key={f.id}
-                      type="button"
-                      onClick={() => setFormat(f.id)}
-                      className={`p-3 rounded-2xl border text-center transition-all flex flex-col items-center gap-1.5 ${
-                        isSelected
-                          ? 'bg-pink-100/90 border-pink-400 text-pink-950 font-bold ring-2 ring-pink-300/60 shadow-2xs'
-                          : 'bg-pink-50/40 border-pink-200 text-pink-800 hover:bg-pink-50'
-                      }`}
-                    >
-                      <Icon size={18} className={isSelected ? 'text-pink-600' : 'text-pink-400'} />
-                      <span className="text-xs">{f.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* 2. Media Upload & Carousel Rearranging */}
+            {/* Media Upload & Carousel Rearranging */}
             <div className="bg-white rounded-3xl p-5 sm:p-6 border border-pink-100 shadow-sm space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-pink-100">
                 <div>
@@ -679,8 +766,7 @@ export default function PostComposerPage({
                   <input
                     ref={fileInputRef}
                     type="file"
-                    multiple={format === 'CAROUSEL'}
-                    accept="image/*,video/*"
+                    multiple
                     onChange={handleFileUpload}
                     className="hidden"
                   />
@@ -728,7 +814,19 @@ export default function PostComposerPage({
                         className="relative rounded-2xl overflow-hidden border border-pink-200 bg-pink-50/50 group"
                       >
                         <div className="aspect-[4/5] bg-pink-100 relative flex items-center justify-center overflow-hidden">
-                          {isVideoUrl(url) ? (
+                          {isZipUrl(url) || (!isVideoUrl(url) && !/\.(png|jpe?g|webp|gif|svg|heic|avif)(\?.*)?$/i.test(url) && !url.includes('images.unsplash.com')) ? (
+                            <div className="p-4 text-center space-y-2">
+                              <div className="w-12 h-12 mx-auto rounded-2xl bg-[#093189] text-[#FDF7E1] flex items-center justify-center shadow-sm">
+                                <FileArchive size={24} />
+                              </div>
+                              <div className="text-[10px] font-anton uppercase tracking-wider text-[#093189]">
+                                {isZipUrl(url) ? 'ZIP Archive' : 'Attached File'}
+                              </div>
+                              <div className="text-[11px] font-mono text-[#1644A8] break-all line-clamp-2">
+                                {getDisplayFileName(url)}
+                              </div>
+                            </div>
+                          ) : isVideoUrl(url) ? (
                             <video src={url} className="w-full h-full object-cover" controls />
                           ) : (
                             <img
@@ -746,7 +844,7 @@ export default function PostComposerPage({
                         {/* Controls (Move left, Move right, Delete) */}
                         <div className="p-2 bg-white flex items-center justify-between border-t border-pink-100">
                           <div className="flex items-center gap-1">
-                            {format === 'CAROUSEL' && (
+                            {mediaUrls.length > 1 && (
                               <>
                                 <button
                                   type="button"
@@ -829,7 +927,19 @@ export default function PostComposerPage({
                 {/* Media frame */}
                 <div className="aspect-[4/5] bg-pink-100/50 relative overflow-hidden flex items-center justify-center">
                   {mediaUrls.length > 0 ? (
-                    isVideoUrl(mediaUrls[0]) ? (
+                    isZipUrl(mediaUrls[0]) ? (
+                      <div className="p-6 text-center space-y-2">
+                        <div className="w-14 h-14 mx-auto rounded-2xl bg-[#093189] text-[#FDF7E1] flex items-center justify-center shadow-sm">
+                          <FileArchive size={28} />
+                        </div>
+                        <div className="text-xs font-anton uppercase tracking-wider text-[#093189]">
+                          ZIP File Attached
+                        </div>
+                        <div className="text-[11px] font-mono text-[#1644A8] break-all">
+                          {getDisplayFileName(mediaUrls[0])}
+                        </div>
+                      </div>
+                    ) : isVideoUrl(mediaUrls[0]) ? (
                       <video
                         src={mediaUrls[0]}
                         className="w-full h-full object-cover"
@@ -973,19 +1083,140 @@ export default function PostComposerPage({
                 </div>
               </div>
 
+              {/* Toggle: Hold in Drafts to add audio manually */}
+              <label className="flex items-start gap-2.5 p-3 rounded-2xl bg-[#FDF7E1] border border-[#093189]/25 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={holdForAudio}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setHoldForAudio(checked);
+                    persistComposerPatch({ holdForAudio: checked });
+                  }}
+                  className="mt-0.5 accent-[#093189] w-4 h-4 rounded shrink-0"
+                />
+                <span className="text-xs leading-snug">
+                  <strong className="text-[#093189] block">
+                    Save in Drafts to add audio manually (stop at final step)
+                  </strong>
+                  <span className="text-[11px] text-pink-700">
+                    Completes every step up to publishing, then alerts your team at the scheduled time to add audio &amp; post.
+                  </span>
+                </span>
+              </label>
+
+              {/* Final Step Handoff Card when Ready in Drafts */}
+              {(status === 'READY_FOR_AUDIO' || holdForAudio) && !isPublished && (
+                <div className="p-4 rounded-2xl bg-white border-2 border-[#093189] space-y-3 shadow-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-xs font-anton uppercase tracking-wider text-[#093189]">
+                      Final Step • Add Audio &amp; Post
+                    </div>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#FC0500] text-[#FDF7E1]">
+                      Drafts
+                    </span>
+                  </div>
+
+                  <div className="space-y-2 text-xs">
+                    {/* 1. Download Full Quality */}
+                    {mediaUrls.length > 0 && (
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {mediaUrls.map((url, idx) => (
+                          <a
+                            key={`dl-${idx}`}
+                            href={getFullQualityDownloadUrl(url)}
+                            download
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#FDF7E1] hover:bg-pink-100 border border-[#093189]/30 text-[#093189] font-semibold"
+                          >
+                            <Download size={12} />
+                            <span>Download File #{idx + 1}</span>
+                          </a>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* 2. Copy Caption */}
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(caption || '');
+                          setCaptionCopied(true);
+                          setTimeout(() => setCaptionCopied(false), 1800);
+                        } catch {
+                          // ignore
+                        }
+                      }}
+                      disabled={!caption.trim()}
+                      className="w-full py-2 px-3 rounded-xl bg-pink-50 hover:bg-pink-100 border border-pink-200 text-[#093189] font-semibold flex items-center justify-center gap-1.5 disabled:opacity-40"
+                    >
+                      {captionCopied ? <Check size={13} /> : <Copy size={13} />}
+                      <span>{captionCopied ? 'Caption Copied!' : 'Copy Final Caption'}</span>
+                    </button>
+
+                    {/* 3. Open Audio Link */}
+                    {audioUrl.trim() && (
+                      <a
+                        href={/^https?:\/\//i.test(audioUrl.trim()) ? audioUrl.trim() : `https://${audioUrl.trim()}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full py-2 px-3 rounded-xl bg-pink-50 hover:bg-pink-100 border border-pink-200 text-[#093189] font-semibold flex items-center justify-center gap-1.5"
+                      >
+                        <Music size={13} />
+                        <span>Open Audio Link</span>
+                        <ExternalLink size={12} />
+                      </a>
+                    )}
+
+                    {/* 4. Mark Posted */}
+                    <div className="pt-2 border-t border-pink-100 space-y-2">
+                      <input
+                        type="url"
+                        value={postedPermalinkInput}
+                        onChange={(e) => setPostedPermalinkInput(e.target.value)}
+                        placeholder="Optional: paste live Instagram post URL"
+                        className="w-full px-3 py-1.5 rounded-xl bg-pink-50/50 border border-pink-200 text-xs text-[#04153B]"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleMarkPostedManually}
+                        disabled={isSubmitting}
+                        className="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5"
+                      >
+                        <CheckCircle2 size={14} />
+                        <span>I Added Audio &amp; Posted — Mark Published</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {/* Action Buttons */}
               <div className="space-y-2 pt-2">
+                {/* Save to Drafts (Ready for Audio) Button */}
+                <button
+                  type="button"
+                  onClick={handleSaveReadyInDrafts}
+                  disabled={isSubmitting}
+                  className="w-full btn-pink-primary py-3 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 shadow-sm disabled:opacity-50"
+                >
+                  <Save size={16} />
+                  <span>Save in Drafts (Ready for Audio)</span>
+                </button>
+
                 {/* Main Schedule Button */}
                 <button
                   type="button"
                   onClick={handleSchedulePost}
                   disabled={isSubmitting}
-                  className="w-full btn-pink-primary py-3 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 shadow-sm disabled:opacity-50"
+                  className="w-full btn-pink-secondary py-2.5 rounded-2xl font-bold text-xs flex items-center justify-center gap-2 disabled:opacity-50"
                 >
-                  <Send size={16} />
+                  <Send size={14} />
                   <span>
                     {isScheduled
                       ? 'Reschedule Post'
+                      : holdForAudio
+                      ? 'Schedule Draft Reminder (Stop Before Audio)'
                       : 'Schedule Post (Queue for Publishing)'}
                   </span>
                 </button>
@@ -995,10 +1226,10 @@ export default function PostComposerPage({
                   type="button"
                   onClick={handleSaveDraft}
                   disabled={isSubmitting}
-                  className="w-full btn-pink-secondary py-2.5 rounded-2xl font-semibold text-xs flex items-center justify-center gap-1.5"
+                  className="w-full py-2 rounded-2xl font-semibold text-xs text-[#093189] hover:bg-pink-100 transition flex items-center justify-center gap-1.5"
                 >
-                  <Save size={14} />
-                  <span>Save Draft (Do Not Publish)</span>
+                  <Save size={13} />
+                  <span>Save Draft Changes</span>
                 </button>
 
                 {/* Cancel Schedule if already scheduled */}

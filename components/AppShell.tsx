@@ -16,7 +16,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       try {
         const res = await fetch('/api/auth');
         const data = await res.json();
-        setIsAuthenticated(Boolean(data.authenticated));
+        if (data.authenticated) {
+          setIsAuthenticated(true);
+          return;
+        }
+        // Automatically sign in as workspace owner unless user explicitly signed out to switch accounts
+        const signedOut =
+          typeof window !== 'undefined' &&
+          window.sessionStorage.getItem('nk_signed_out') === '1';
+        if (!signedOut) {
+          const loginRes = await fetch('/api/auth', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: 'ashwitha@nouskun.com' }),
+          });
+          if (loginRes.ok) {
+            setIsAuthenticated(true);
+            return;
+          }
+        }
+        setIsAuthenticated(false);
       } catch {
         setIsAuthenticated(false);
       }

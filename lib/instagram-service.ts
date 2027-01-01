@@ -94,6 +94,58 @@ export async function executePublishJob(jobId: string): Promise<PublishResult> {
       );
     }
 
+    // 1.5 Hold-in-Drafts handoff: complete every step up to final publish so user can attach audio manually
+    if (contentItem.holdForAudio) {
+      log(
+        'Hold in Drafts enabled: all assets, caption, and audio link validated up to the final step. Paused before live publish so audio can be added manually in Instagram.'
+      );
+
+      await prisma.$transaction([
+        prisma.publishJob.update({
+          where: { id: job.id },
+          data: {
+            status: 'COMPLETED',
+            logsJson: JSON.stringify(logs),
+            lastError: null,
+          },
+        }),
+        prisma.contentItem.update({
+          where: { id: contentItem.id },
+          data: {
+            status: 'READY_FOR_AUDIO',
+            errorMessage: null,
+          },
+        }),
+      ]);
+
+      // Notify all TEAM members via the Notification Bell
+      const teamMembers = await prisma.workspaceMember.findMany({
+        where: { role: 'TEAM' },
+      });
+      if (teamMembers.length > 0) {
+        await prisma.appNotification.createMany({
+          data: teamMembers.map((tm) => ({
+            recipientEmail: tm.email.toLowerCase(),
+            brandId: brand.id,
+            brandSlug: brand.slug,
+            brandName: brand.name,
+            senderEmail: 'scheduler@nouskun.com',
+            senderName: 'NousKūn Scheduler',
+            type: 'UPDATE',
+            preview: `${brand.name}: "${contentItem.title}" is Ready in Drafts — download full-quality media, copy caption, add audio & post!`,
+            isRead: false,
+          })),
+        });
+      }
+
+      return {
+        success: true,
+        jobId: job.id,
+        status: 'COMPLETED',
+        logs,
+      };
+    }
+
     // 2. Execution: Test Mode vs Live Meta Graph API
     if (isTestMode || !brand.instagramConnected) {
       log(`Running in Sandbox/Test Mode (Brand: ${brand.name}, Test Mode: ${isTestMode ? 'Enabled' : 'Live not authorized'}).`);

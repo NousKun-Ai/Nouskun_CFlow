@@ -16,6 +16,8 @@ import {
   ShieldCheck,
   CheckCircle2,
   LogOut,
+  FolderArchive,
+  ClipboardList,
 } from 'lucide-react';
 import { Instagram } from '@/components/icons/Instagram';
 import { AddBrandModal } from './AddBrandModal';
@@ -105,6 +107,8 @@ export function Sidebar({
   };
 
   const isHomeActive = pathname === '/';
+  const isWorkspaceActive = pathname.startsWith('/workspace');
+  const isStorageActive = pathname.startsWith('/storage');
   const isSettingsActive = pathname.startsWith('/settings');
 
   const sidebarContent = (
@@ -138,8 +142,8 @@ export function Sidebar({
           )}
         </div>
 
-        {/* 1. Home Section */}
-        <div>
+        {/* 1. Home & Personal Desk Section */}
+        <div className="space-y-1">
           <Link
             href="/"
             onClick={onMobileClose}
@@ -152,6 +156,24 @@ export function Sidebar({
             <Home size={18} className={isHomeActive ? 'text-[#FC0500]' : 'text-[#FDF7E1]/80'} />
             <span>Home</span>
           </Link>
+
+          {(!activeUser || activeUser.role === 'TEAM') && (
+            <Link
+              href="/workspace"
+              onClick={onMobileClose}
+              className={`flex items-center gap-3 px-3 py-2.5 rounded-xl font-semibold text-sm transition-all ${
+                isWorkspaceActive
+                  ? 'bg-[#FDF7E1] text-[#093189] shadow-md'
+                  : 'text-[#FDF7E1]/90 hover:bg-white/10 hover:text-white'
+              }`}
+            >
+              <ClipboardList
+                size={18}
+                className={isWorkspaceActive ? 'text-[#FC0500]' : 'text-[#FDF7E1]/80'}
+              />
+              <span>My Desk</span>
+            </Link>
+          )}
         </div>
 
         {/* 2. Instagram Section */}
@@ -247,9 +269,25 @@ export function Sidebar({
           </div>
         </div>
 
-        {/* 4. Settings Section (Team only — hidden from client accounts) */}
+        {/* 4. Storage Section (Team only) */}
         {(!activeUser || activeUser.role === 'TEAM') && (
-          <div>
+          <div className="space-y-1">
+            <Link
+              href="/storage"
+              onClick={onMobileClose}
+              className={`flex items-center gap-3 px-3 py-2.5 rounded-xl font-semibold text-sm transition-all ${
+                isStorageActive
+                  ? 'bg-[#FDF7E1] text-[#093189] shadow-md'
+                  : 'text-[#FDF7E1]/90 hover:bg-white/10 hover:text-white'
+              }`}
+            >
+              <FolderArchive
+                size={18}
+                className={isStorageActive ? 'text-[#FC0500]' : 'text-[#FDF7E1]/80'}
+              />
+              <span>Storage</span>
+            </Link>
+
             <Link
               href="/settings"
               onClick={onMobileClose}
@@ -291,11 +329,14 @@ export function Sidebar({
 
         <button
           onClick={async () => {
+            if (typeof window !== 'undefined') {
+              window.sessionStorage.setItem('nk_signed_out', '1');
+            }
             await fetch('/api/auth', { method: 'DELETE' });
             if (onSignOut) onSignOut();
             else window.location.reload();
           }}
-          title="Sign out of workspace"
+          title="Sign out / switch account"
           className="p-1.5 rounded-lg text-[#FDF7E1]/70 hover:text-white hover:bg-white/10 transition shrink-0 ml-1"
         >
           <LogOut size={14} />
